@@ -1,0 +1,269 @@
+\documentclass[11pt, letterpaper]{article}
+
+% Essential packages for mathematical typography and layout
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\geometry{margin=1in}
+
+\title{\textbf{Design-Based Estimating Equations with Successive Difference Replication (SDR) in the American Community Survey: Logistic Regression, Finite-Population Correction, and Superpopulation Inference}}
+\author{Statistical Documentation}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This document provides a plain-English, step-by-step mathematical exposition of Successive Difference Replication (SDR) variance estimation using Estimating Equations (EE) tailored specifically to the American Community Survey (ACS). Intended for readers with a foundational background in mathematical statistics, the exposition develops the pure design-based formulation of logistic (binomial) regression for ACS microdata, derives the closed-form linearized sandwich variance estimator using the $R = 80$ ACS replicate weights, explains the theoretical and practical rationale for pure design-based variance estimation, unpacks the finite-population correction (FPC) factor with a concrete numerical illustration, and contrasts finite-population and superpopulation interpretations of the resulting inference.
+\end{abstract}
+
+\section{Design-Based Logistic Regression with ACS SDR Weights}
+
+\subsection{ACS Survey Setup and Finite-Population Parameter Definition}
+
+The American Community Survey (ACS) is an ongoing, mandatory household survey conducted by the U.S. Census Bureau that samples a small fraction of U.S. housing units and group quarters each year ($n \ll N$, where $n \approx 3.5$ million sampled addresses out of $N > 140$ million total housing units nationally, yielding an annual sampling fraction of roughly $2.5\%$).
+
+Under the \textbf{pure design-based (or randomization-based) framework}, the target finite population of size $N$ at a given survey period, denoted $U = \{1, 2, \dots, N\}$, is treated as a fixed, deterministic collection of constants. For each unit $i \in U$, there is a fixed binary outcome $y_i \in \{0, 1\}$ and a fixed $p$-dimensional column vector of covariates $\mathbf{x}_i = (1, x_{i1}, \dots, x_{i,p-1})^\top$. Neither $y_i$ nor $\mathbf{x}_i$ is treated as a random variable. Instead, the sole source of randomness in the system is the ACS probability sampling and weighting mechanism, represented by the random sample inclusion indicators $I_i \in \{0, 1\}$ (along with random nonresponse and calibration adjustments) that determine which units enter the observed ACS sample $s \subset U$.
+
+In this design-based framework, the true finite-population parameter vector $\boldsymbol{\beta}_N \in \mathbb{R}^p$ is defined as the unique root of the unweighted finite-population estimating equations across all $N$ units in the target population:
+\begin{equation}
+\mathbf{U}_N(\boldsymbol{\beta}) = \sum_{i=1}^{N} \mathbf{x}_i \left( y_i - \pi_i(\boldsymbol{\beta}) \right) = \mathbf{0},
+\end{equation}
+where $\pi_i(\boldsymbol{\beta})$ is the logistic link function evaluated at the linear predictor $\eta_i = \mathbf{x}_i^\top \boldsymbol{\beta}$:
+\begin{equation}
+\pi_i(\boldsymbol{\beta}) = \frac{\exp(\mathbf{x}_i^\top \boldsymbol{\beta})}{1 + \exp(\mathbf{x}_i^\top \boldsymbol{\beta})} = \left( 1 + \exp(-\mathbf{x}_i^\top \boldsymbol{\beta}) \right)^{-1}.
+\end{equation}
+
+Because the ACS observes only a sample $s \subset U$ with $n \ll N$, the sample inclusion indicators $I_i$ equal $1$ for sampled ACS respondents ($i \in s$) and $0$ otherwise, with inclusion probabilities $\pi_{0i} = P(I_i = 1)$ strictly less than $1$. To account for unequal selection probabilities across ACS sampling strata, nonresponse, and raking to independent population controls, each sampled unit is assigned a final ACS primary survey weight $w_i$ (such as \texttt{PWGTP} for person-level analyses or \texttt{WGTP} for housing-unit analyses).
+
+To estimate $\boldsymbol{\beta}_N$ from the ACS sample, we form the sample-weighted estimating equations:
+\begin{equation}
+\widehat{\mathbf{U}}(\boldsymbol{\beta}) = \sum_{i=1}^{N} I_i w_i \mathbf{x}_i \left( y_i - \pi_i(\boldsymbol{\beta}) \right) = \mathbf{0}.
+\end{equation}
+All stochastic variation in $\widehat{\mathbf{U}}(\boldsymbol{\beta})$ arises from the random sample inclusion indicators $I_i$ and survey weight adjustments, while $y_i$ and $\mathbf{x}_i$ remain fixed constants. The full-sample ACS point estimator $\hat{\boldsymbol{\beta}}$ is the root of this $p$-dimensional nonlinear system, typically computed via iterative Fisher scoring or Newton-Raphson optimization.
+
+\subsection{Direct SDR Variance versus Linearized EE SDR Variance}
+
+To capture the complex stratified, systematic sampling design and multi-stage weighting adjustments of the ACS, the U.S. Census Bureau provides $R = 80$ Successive Difference Replication (SDR) weights $w_{ir}$ ($r \in \{1, 2, \dots, 80\}$) for every sampled record (with $w_{ir} = 0$ whenever $I_i = 0$).
+
+In the \textbf{direct (non-EE) SDR approach}, one constructs the $r$-th replicate estimating equation:
+\begin{equation}
+\widehat{\mathbf{U}}_r(\boldsymbol{\beta}) = \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i \left( y_i - \pi_i(\boldsymbol{\beta}) \right) = \mathbf{0}.
+\end{equation}
+This requires running an iterative nonlinear solver $80$ separate times to locate the exact root $\hat{\boldsymbol{\beta}}_r$ for each replicate $r = 1, \dots, 80$, and then computing the $p \times p$ SDR covariance matrix:
+\begin{equation}
+\widehat{\mathbf{V}}_{\text{Direct}}(\hat{\boldsymbol{\beta}}) = \frac{4}{80} \sum_{r=1}^{80} \left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right)\left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right)^\top.
+\end{equation}
+Re-fitting a nonlinear regression model $81$ times (once for the full sample and $80$ times for the replicates) can be computationally intensive on large ACS multi-year microdata files. Furthermore, when modeling rare outcomes or small geographic domains, individual replicates may exhibit quasi-complete separation, causing iterative solvers to fail to converge.
+
+In the \textbf{Estimating Equation (EE) SDR approach}, we solve the nonlinear system only once to obtain $\hat{\boldsymbol{\beta}}$, and we derive a closed-form linear approximation for each replicate deviation vector $(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}})$.
+
+\subsection{Step-by-Step Derivation of the Closed-Form EE Approximation}
+
+We begin with the defining condition for the $r$-th replicate estimator, $\widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}_r) = \mathbf{0}$. Expanding the vector-valued function $\widehat{\mathbf{U}}_r(\boldsymbol{\beta})$ around the full-sample point estimate $\hat{\boldsymbol{\beta}}$ via a first-order multivariate Taylor series gives
+\begin{equation}
+\mathbf{0} = \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}_r) \approx \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) + \left. \frac{\partial \widehat{\mathbf{U}}_r(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} \right\vert_{\boldsymbol{\beta} = \hat{\boldsymbol{\beta}}} \left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right).
+\end{equation}
+
+To express this approximation in closed form, we evaluate the $p \times p$ Jacobian matrix of partial derivatives $\frac{\partial \widehat{\mathbf{U}}_r(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top}$ step-by-step.
+
+First, we differentiate the scalar logistic function $\pi_i(\eta_i) = \frac{\exp(\eta_i)}{1 + \exp(\eta_i)}$ with respect to the scalar linear predictor $\eta_i = \mathbf{x}_i^\top \boldsymbol{\beta}$. Applying the quotient rule yields
+\begin{align}
+\frac{d \pi_i(\eta_i)}{d \eta_i} &= \frac{\exp(\eta_i)\left(1 + \exp(\eta_i)\right) - \exp(\eta_i)\exp(\eta_i)}{\left(1 + \exp(\eta_i)\right)^2} \nonumber \\
+&= \frac{\exp(\eta_i)}{\left(1 + \exp(\eta_i)\right)^2} \nonumber \\
+&= \left(\frac{\exp(\eta_i)}{1 + \exp(\eta_i)}\right) \left(\frac{1}{1 + \exp(\eta_i)}\right) \nonumber \\
+&= \pi_i(\boldsymbol{\beta})\left(1 - \pi_i(\boldsymbol{\beta})\right).
+\end{align}
+
+Second, we apply the multivariable chain rule to find the $1 \times p$ gradient row vector of $\pi_i(\boldsymbol{\beta})$ with respect to $\boldsymbol{\beta}^\top$. Because $\frac{\partial (\mathbf{x}_i^\top \boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} = \mathbf{x}_i^\top$, we obtain
+\begin{equation}
+\frac{\partial \pi_i(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} = \frac{d \pi_i(\eta_i)}{d \eta_i} \frac{\partial (\mathbf{x}_i^\top \boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} = \pi_i(\boldsymbol{\beta})\left(1 - \pi_i(\boldsymbol{\beta})\right) \mathbf{x}_i^\top.
+\end{equation}
+
+Third, we differentiate the $r$-th replicate estimating function $\widehat{\mathbf{U}}_r(\boldsymbol{\beta})$ with respect to $\boldsymbol{\beta}^\top$. Since $I_i$, $w_{ir}$, $\mathbf{x}_i$, and $y_i$ do not depend on $\boldsymbol{\beta}$, the differential operator passes linearly inside the summation directly to $\pi_i(\boldsymbol{\beta})$:
+\begin{align}
+\frac{\partial \widehat{\mathbf{U}}_r(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} &= \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i \left( -\frac{\partial \pi_i(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} \right) \nonumber \\
+&= -\sum_{i=1}^{N} I_i w_{ir} \pi_i(\boldsymbol{\beta})\left(1 - \pi_i(\boldsymbol{\beta})\right) \mathbf{x}_i \mathbf{x}_i^\top.
+\end{align}
+
+Following standard estimating equation theory, we replace this replicate-specific Jacobian with the full-sample Jacobian matrix evaluated at $\hat{\boldsymbol{\beta}}$ (using the primary ACS weights $w_i$), as the difference between replicate weights and primary weights inside the Jacobian is of smaller asymptotic order. Let $\hat{\pi}_i = \pi_i(\hat{\boldsymbol{\beta}})$ denote the full-sample fitted probability for unit $i$. The full-sample Jacobian matrix is
+\begin{equation}
+\widehat{\mathbf{J}} = \left. \frac{\partial \widehat{\mathbf{U}}(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} \right\vert_{\boldsymbol{\beta} = \hat{\boldsymbol{\beta}}} = -\sum_{i=1}^{N} I_i w_i \hat{\pi}_i (1 - \hat{\pi}_i) \mathbf{x}_i \mathbf{x}_i^\top.
+\end{equation}
+
+Substituting $\widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}})$ and $\widehat{\mathbf{J}}$ into the first-order Taylor expansion produces the linear system
+\begin{equation}
+\mathbf{0} \approx \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i (y_i - \hat{\pi}_i) + \widehat{\mathbf{J}} \left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right).
+\end{equation}
+Moving the Jacobian term to the left-hand side gives
+\begin{equation}
+-\widehat{\mathbf{J}} \left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right) \approx \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i (y_i - \hat{\pi}_i).
+\end{equation}
+Assuming the $p \times p$ information matrix $-\widehat{\mathbf{J}}$ is nonsingular, multiplying both sides on the left by $(-\widehat{\mathbf{J}})^{-1}$ yields the closed-form linearized replicate deviation:
+\begin{equation}
+\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}} \approx (-\widehat{\mathbf{J}})^{-1} \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i (y_i - \hat{\pi}_i) = (-\widehat{\mathbf{J}})^{-1} \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}).
+\end{equation}
+
+\subsection{Final ACS SDR Sandwich Variance Estimator}
+
+Substituting this linearized approximation for $\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}$ into the SDR variance formula, applying the transpose identity $(\mathbf{A}\mathbf{b})(\mathbf{A}\mathbf{b})^\top = \mathbf{A}\mathbf{b}\mathbf{b}^\top\mathbf{A}^\top$, and factoring the symmetric inverse information matrices outside the summation over the $R = 80$ replicates yields
+\begin{align}
+\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}}) &= \frac{4}{80} \sum_{r=1}^{80} \left[ (-\widehat{\mathbf{J}})^{-1} \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) \right] \left[ (-\widehat{\mathbf{J}})^{-1} \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) \right]^\top \nonumber \\
+&= (-\widehat{\mathbf{J}})^{-1} \left[ \frac{4}{80} \sum_{r=1}^{80} \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}})^\top \right] (-\widehat{\mathbf{J}})^{-1},
+\end{align}
+where $\widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) = \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i (y_i - \hat{\pi}_i)$ is the $r$-th replicate-weighted sum of the full-sample score vectors, and $(-\widehat{\mathbf{J}})^{-1} = \left( \sum_{i=1}^{N} I_i w_i \hat{\pi}_i (1 - \hat{\pi}_i) \mathbf{x}_i \mathbf{x}_i^\top \right)^{-1}$.
+
+\section{Why Use Pure Design-Based Variance Estimation for the ACS?}
+
+A central methodological question when analyzing ACS microdata is why statistical agencies and survey methodologists anchor variance estimation in the \textbf{pure design-based framework} rather than relying on classical model-based (ordinary maximum likelihood) variance formulas. Four foundational properties make pure design-based variance estimation indispensable for the ACS.
+
+First, \textbf{pure design-based inference is completely robust to parametric model misspecification}. In classical introductory statistics, maximum likelihood standard errors rely on the information matrix identity, which assumes that the logistic functional form $\pi_i(\boldsymbol{\beta})$ is the exact, true data-generating mechanism for every individual in the population. In complex socioeconomic data like the ACS, binary outcomes are shaped by omitted variables, nonlinear interactions, and unmodeled heterogeneity. Under the pure design-based framework, $\boldsymbol{\beta}_N$ is defined purely as a descriptive finite-population summary (the census logistic projection). Because the middle matrix of $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ is computed empirically from the replicate-weighted score vectors rather than assumed from a theoretical likelihood, the resulting standard errors and confidence intervals remain asymptotically valid for $\boldsymbol{\beta}_N$ even when the regression model is misspecified.
+
+Second, \textbf{it automatically captures the complex ACS sampling design and multi-stage weighting adjustments}. The ACS is not a simple random sample; it employs a complex, stratified, systematic sample selection process across counties and census tracts, followed by subsampling of nonrespondents, housing-unit and person-level raking to independent population controls, and household-level weight harmonization. Model-based standard errors ignore stratification, unequal selection probabilities, and raking adjustments, frequently producing severely biased (often artificially small) variance estimates. By propagating every stage of the ACS sampling and weighting pipeline through the $80$ SDR replicate weights $w_{ir}$, the design-based EE sandwich estimator automatically accounts for clustering, stratification, unequal weights, and calibration variance without requiring closed-form analytical derivatives for each weighting step.
+
+Third, \textbf{it aligns directly with the descriptive mandate of official statistics}. The primary mission of the ACS is to measure the actual demographic, social, economic, and housing characteristics of the U.S. population during a defined reference period. Pure design-based inference treats the finite U.S. population as the exact object of interest, ensuring that uncertainty statements directly quantify sampling error relative to the true finite-population value $\boldsymbol{\beta}_N$ that would be observed if every household in the country had been interviewed.
+
+Fourth, \textbf{it provides automatic compatibility with superpopulation inference}. As established in Section~\ref{sec:superpop}, because ACS SDR weights are constructed without finite-population correction factors, the pure design-based variance estimator $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ simultaneously serves as a consistent estimator of total variance under a superpopulation framework. Analysts therefore sacrifice nothing in analytical generality by grounding their variance estimation in the pure design-based paradigm.
+
+\section{Understanding the Finite-Population Correction (FPC) Factor}
+
+To appreciate why pure design-based variance estimation and superpopulation inference align numerically in the ACS, it is helpful to examine the \textbf{finite-population correction (FPC) factor} from first principles.
+
+\subsection{Why Sampling Without Replacement Reduces Variance}
+
+In an introductory mathematical statistics course, observations are typically assumed to be drawn independently and identically distributed (i.i.d.) from an infinite distribution—or equivalently, sampled \textbf{with replacement}. Under this assumption, the variance of a sample mean $\bar{y}$ is $\sigma^2 / n$. Notice that the size of the overall population $N$ never appears in this formula because an infinite population never runs out of new units to sample.
+
+Real-world surveys like the ACS, however, select housing units \textbf{without replacement} from a finite population of size $N$. Once a household is selected into an ACS sample, it cannot be selected a second time in that same survey cycle. Sampling without replacement introduces a slight negative correlation between sampled units: as you sample a larger fraction of a finite population, less unobserved population remains behind to generate uncertainty.
+
+Consider two intuitive extremes when estimating the average income of a town containing $N = 1{,}000$ households. If you sample only $n = 10$ households ($1\%$ of the town), $990$ households remain unobserved, so sampling with versus without replacement makes virtually no difference because the chance of accidentally selecting the same household twice is negligible. Conversely, if you sample all $n = 1{,}000$ households ($100\%$ of the town) without replacement, you have observed every single household. Your sample mean equals the exact true town mean, meaning your sampling uncertainty—and your sampling variance—must be \textbf{zero}. Blindly applying the introductory statistics formula $\sigma^2 / n$ in this second case would falsely predict a positive variance of $\sigma^2 / 1{,}000$.
+
+\subsection{The FPC Formula and Its Application to the ACS}
+
+To adjust a with-replacement variance formula so that it accurately reflects sampling without replacement from a finite population, survey statisticians multiply the variance by the \textbf{finite-population correction (FPC) factor}:
+\begin{equation}
+\text{FPC} = 1 - f = 1 - \frac{n}{N},
+\end{equation}
+where $f = n/N$ is the \textbf{sampling fraction} (the proportion of the finite population selected into the sample). Under simple random sampling without replacement, the exact pure design variance of the sample mean is
+\begin{equation}
+\text{Var}_{\text{without replacement}}(\bar{y}) = \left(1 - \frac{n}{N}\right) \frac{S^2}{n},
+\end{equation}
+where $S^2 = \frac{1}{N-1}\sum_{i=1}^N (y_i - \bar{Y})^2$ is the finite-population variance. Checking the two extremes confirms why this adjustment works: when $n = N$, $f = 1$ and $\text{FPC} = 1 - 1 = 0$, reducing the sampling variance to zero; when $n \ll N$, $f \approx 0$ and $\text{FPC} \approx 1$, recovering the familiar introductory statistics formula.
+
+In the ACS, the annual national sampling fraction is roughly $f \approx 0.025$ ($2.5\%$), so $\text{FPC} = 1 - 0.025 = 0.975 \approx 1$. Furthermore, because public-use ACS microdata files are used to analyze thousands of different geographic and demographic subpopulations—each with a different domain size $N$—a single set of replicate weights cannot embed domain-specific $(1 - n/N)$ multipliers. Consequently, the U.S. Census Bureau constructs ACS SDR replicate weights \textbf{without} an FPC factor, meaning $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ naturally estimates variance under a with-replacement structure.
+
+\subsection{Concrete Numeric Illustration: Small Domain with Larger $n/N$}
+
+To see how a larger sampling fraction $f = n/N$ affects numerical variance estimates, consider a small rural township or small geographic subpopulation within a multi-year ACS sample. Suppose this small domain contains $N = 100$ total households, and the survey selects $n = 40$ households without replacement. Assume the true finite-population variance of annual household income (in thousands of dollars) across the $100$ households is $S^2 = 2{,}500$ (corresponding to a population standard deviation of $S = \$50\text{k}$).
+
+First, we compute the sampling fraction $f$ and the resulting FPC factor:
+\begin{equation}
+f = \frac{n}{N} = \frac{40}{100} = 0.40, \qquad \text{FPC} = 1 - f = 1 - 0.40 = 0.60.
+\end{equation}
+Next, we evaluate the variance and standard error of the sample mean $\bar{y}$ under both formulas:
+\begin{equation}
+\widehat{V}_{\text{with replacement}}(\bar{y}) = \frac{S^2}{n} = \frac{2{,}500}{40} = 62.50 \implies \text{SE}_{\text{with replacement}} = \sqrt{62.50} \approx \$7.91\text{k},
+\end{equation}
+\begin{equation}
+\widehat{V}_{\text{without replacement}}(\bar{y}) = \left(1 - \frac{n}{N}\right) \frac{S^2}{n} = 0.60 \times 62.50 = 37.50 \implies \text{SE}_{\text{without replacement}} = \sqrt{37.50} \approx \$6.12\text{k}.
+\end{equation}
+
+Table~\ref{tab:fpc_numeric} summarizes this numerical comparison. When $40\%$ of the domain is sampled, omitting the FPC yields a variance that is $40\%$ larger ($62.50$ versus $37.50$) and a standard error that is roughly $22.5\%$ wider ($\$7.91\text{k}$ versus $\$6.12\text{k}$).
+
+\begin{table}[ht]
+\centering
+\caption{Numeric Illustration Comparing With-Replacement and Without-Replacement Variance ($N = 100$, $n = 40$, $S^2 = 2{,}500$)}
+\label{tab:fpc_numeric}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Metric} & \textbf{With-Replacement (Standard SDR)} & \textbf{Without-Replacement (Pure Design)} & \textbf{Difference} \\
+\midrule
+FPC Multiplier $(1 - f)$ & $1.00$ (omitted) & $0.60$ & $-40.0\%$ \\
+Estimated Variance of $\bar{y}$ & $62.50$ & $37.50$ & $-40.0\%$ \\
+Estimated Standard Error & $\$7.91\text{k}$ & $\$6.12\text{k}$ & $-22.5\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In practice, unadjusted ACS SDR weights follow the with-replacement column ($\$7.91\text{k}$). For a researcher interested in pure descriptive finite-population inference for those exact $100$ households, $\$7.91\text{k}$ is slightly conservative (producing confidence intervals with greater than $95\%$ coverage). Conversely, as shown in the next section, if the researcher treats those $100$ households as a random realization from a broader superpopulation of similar rural communities, the unadjusted $\$7.91\text{k}$ standard error is exact.
+
+\section{Finite-Population vs. Superpopulation Inference in the ACS}
+\label{sec:superpop}
+
+When interpreting regression results from ACS microdata, researchers often wonder whether they should adopt a \textbf{finite-population} or \textbf{superpopulation} perspective, and whether choosing one over the other requires changing how variances are calculated. Although both frameworks use the exact same point estimator $\hat{\boldsymbol{\beta}}$, they define different target parameters and attach distinct statistical interpretations to the ACS SDR sandwich covariance matrix $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$.
+
+\subsection{The Finite-Population (Pure Design-Based) Interpretation}
+
+Under the pure design-based framework developed in Section 1, the finite population $U = \{1, 2, \dots, N\}$ is viewed as a fixed, deterministic set of constants. No probability distribution is assumed to have generated the observations $(y_i, \mathbf{x}_i)$.
+
+In this setting, the target of inference is the \textbf{census parameter} $\boldsymbol{\beta}_N$, defined solely as the root of the unweighted finite-population estimating equations:
+\begin{equation}
+\mathbf{U}_N(\boldsymbol{\beta}_N) = \sum_{i=1}^{N} \boldsymbol{\psi}(y_i, \mathbf{x}_i; \boldsymbol{\beta}_N) = \mathbf{0},
+\end{equation}
+where $\boldsymbol{\psi}(y_i, \mathbf{x}_i; \boldsymbol{\beta})$ denotes the unit-level estimating function (such as $\mathbf{x}_i(y_i - \pi_i(\boldsymbol{\beta}))$ in logistic regression). Here, the \textbf{sole source of randomness} is the ACS sampling design, governed by the random sample inclusion indicators $I_1, \dots, I_N$. Consequently, the target variance is the pure design variance $\text{Var}_p(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_N)$, where the subscript $p$ denotes expectation over all possible ACS samples $s \subset U$ selectable under the survey design.
+
+\subsection{The Superpopulation (Joint Design-Model) Interpretation}
+
+In analytical research across economics, sociology, epidemiology, and public policy, investigators typically seek to uncover general scientific or behavioral relationships that extend beyond a specific finite population at a single frozen point in time. This objective motivates the \textbf{superpopulation framework}.
+
+Under the superpopulation framework, the finite population $U$ of size $N$ is treated as a random realization generated from an infinite theoretical \textbf{superpopulation model} $\xi$. Under $\xi$, the random pairs $(Y_i, \mathbf{X}_i)$ for $i = 1, \dots, N$ follow a stochastic data-generating process governed by an underlying structural parameter $\boldsymbol{\beta}_0$, defined as the root of the expected estimating equations under $\xi$:
+\begin{equation}
+E_\xi\left[\boldsymbol{\psi}(Y_i, \mathbf{X}_i; \boldsymbol{\beta}_0)\right] = \mathbf{0}.
+\end{equation}
+Under this framework, \textbf{two distinct sources of randomness} separate the ACS sample estimator $\hat{\boldsymbol{\beta}}$ from the true superpopulation parameter $\boldsymbol{\beta}_0$:
+\begin{equation}
+\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_0 = \underbrace{(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_N)}_{\text{ACS Sampling Error } (p)} + \underbrace{(\boldsymbol{\beta}_N - \boldsymbol{\beta}_0)}_{\text{Superpopulation Model Error } (\xi)}.
+\end{equation}
+The first term, $(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_N)$, represents the \textbf{ACS sampling error} arising because the ACS observes only a sample $s \subset U$ rather than every unit in the population. The second term, $(\boldsymbol{\beta}_N - \boldsymbol{\beta}_0)$, represents the \textbf{model error} (or finite-population realization error) arising because a finite population of size $N$ naturally fluctuates around the infinite superpopulation expectation $E_\xi[\cdot]$.
+
+By the Law of Total Variance, the total joint variance of $\hat{\boldsymbol{\beta}}$ around $\boldsymbol{\beta}_0$ decomposes into the expected conditional design variance plus the superpopulation variance of the finite-population parameter:
+\begin{equation}
+\text{Var}_{\xi p}(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_0) = E_\xi\left[\text{Var}_p(\hat{\boldsymbol{\beta}} \mid U)\right] + \text{Var}_\xi(\boldsymbol{\beta}_N).
+\end{equation}
+
+In an actual ACS sample ($n \ll N$), the inclusion indicators $I_i \in \{0, 1\}$ vary randomly across samples, so the conditional design variance $\text{Var}_p(\hat{\boldsymbol{\beta}} \mid U)$ is strictly positive and both variance components contribute to total uncertainty. Only in a hypothetical thought experiment where $n = N$ (so $I_i = 1$ and $w_i = 1$ for every unit in $U$) would $\hat{\boldsymbol{\beta}}$ equal $\boldsymbol{\beta}_N$ identically, causing the conditional sampling variance $E_\xi[\text{Var}_p(\hat{\boldsymbol{\beta}} \mid U)]$ to drop to zero while leaving the superpopulation model variance $\text{Var}_\xi(\boldsymbol{\beta}_N)$ strictly positive.
+
+\subsection{Resolving the Confusion: Why Both Frameworks Use the Exact Same ACS Variance Formula}
+
+Readers encountering these two frameworks for the first time often ask whether using pure design-based SDR variance estimation is "wrong" when one wishes to make superpopulation inferences, or vice versa. In fact, \textbf{neither approach is wrong, and for ACS microdata, both frameworks use the exact same mathematical formula and produce the exact same variance numbers.}
+
+As established in Section 3, because the U.S. Census Bureau constructs ACS SDR replicate weights $w_{ir}$ without finite-population correction factors, $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ mirrors a with-replacement variance estimator. This creates a remarkable theoretical equivalence:
+\begin{equation}
+\text{Pure Design Variance} \approx \left(1 - \frac{n}{N}\right) \widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}}), \qquad \text{Superpopulation Total Variance} \approx \widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}}).
+\end{equation}
+Because the ACS sampling fraction $f = n/N$ is very small (roughly $0.025$ annually, so $1 - n/N \approx 0.975 \approx 1$), omitting the FPC factor introduces negligible difference under a pure design-based interpretation while simultaneously capturing the extra superpopulation variance component $\text{Var}_\xi(\boldsymbol{\beta}_N)$ under a superpopulation interpretation. In our small-domain numerical illustration ($n/N = 0.40$), that exact difference ($62.50 - 37.50 = 25.00$) is precisely the superpopulation model variance component $\text{Var}_\xi(\bar{Y}_N)$.
+
+\subsection{Summary Comparison and Practical Guidance}
+
+Table~\ref{tab:comparison} summarizes the conceptual and mathematical relationship between the two frameworks when analyzing ACS data.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of Finite-Population and Superpopulation Inference for ACS Estimating Equations}
+\label{tab:comparison}
+\begin{tabular}{p{3.4cm} p{5.6cm} p{5.6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Finite-Population (Pure Design-Based)} & \textbf{Superpopulation (Design-Model)} \\
+\midrule
+\textbf{Population Values $(y_i, \mathbf{x}_i)$} & Fixed, deterministic constants for all $i \in \{1, \dots, N\}$. & Random realizations generated from an underlying model $\xi$. \\
+\addlinespace
+\textbf{Target Parameter} & Finite-population parameter $\boldsymbol{\beta}_N$ solving $\sum_{i=1}^N \boldsymbol{\psi}(y_i, \mathbf{x}_i; \boldsymbol{\beta}_N) = \mathbf{0}$. & Structural parameter $\boldsymbol{\beta}_0$ solving $E_\xi[\boldsymbol{\psi}(Y_i, \mathbf{X}_i; \boldsymbol{\beta}_0)] = \mathbf{0}$. \\
+\addlinespace
+\textbf{Sources of Randomness} & ACS sample inclusion indicators $I_i$ and survey weighting ($p$) only. & Both the superpopulation model ($\xi$) and the ACS sampling design ($p$). \\
+\addlinespace
+\textbf{Conditional Design Variance ($n \ll N$)} & Strictly positive: $\text{Var}_p(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_N) > 0$. & Strictly positive: $E_\xi[\text{Var}_p(\hat{\boldsymbol{\beta}} \mid U)] > 0$. \\
+\addlinespace
+\textbf{Hypothetical $n = N$ Limit} & Total variance collapses to $\mathbf{0}$ because $\hat{\boldsymbol{\beta}} = \boldsymbol{\beta}_N$. & Sampling variance drops to $\mathbf{0}$, leaving $\text{Var}_\xi(\boldsymbol{\beta}_N) > 0$. \\
+\addlinespace
+\textbf{ACS Point Estimate \& SDR Variance} & $\hat{\boldsymbol{\beta}}$ and $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ (valid as $n/N \ll 1$; slightly conservative if $n/N$ is large). & Identical $\hat{\boldsymbol{\beta}}$ and $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ (with-replacement SDR captures both variance terms). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In practice, an analyst working with ACS microdata computes the exact same parameter vector $\hat{\boldsymbol{\beta}}$ and the exact same SDR sandwich covariance matrix $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ regardless of philosophical orientation. Choosing between the two interpretations simply governs how confidence intervals are framed in writing: under the pure design-based view, a $95\%$ confidence interval covers the fixed finite-population summary $\boldsymbol{\beta}_N$ for that specific ACS reference period, whereas under the superpopulation view, the exact same interval covers the broader structural parameter $\boldsymbol{\beta}_0$ across repeated realizations of both the superpopulation and the ACS sample.
+
+\end{document}

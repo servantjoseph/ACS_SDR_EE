@@ -1,0 +1,315 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm,mathtools}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  citecolor=blue!50!black,
+  urlcolor=blue!50!black
+}
+
+% Theorem environments
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+% Custom macros
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\btheta}{\bm{\theta}}
+\newcommand{\hbtheta}{\hat{\bm{\theta}}}
+\newcommand{\hbthetar}{\hat{\bm{\theta}}^{(r)}}
+\newcommand{\bbthetar}{\bar{\bm{\theta}}^{(r)}}
+\newcommand{\blambda}{\bm{\lambda}}
+\newcommand{\bpsi}{\bm{\psi}}
+\newcommand{\bSigma}{\bm{\Sigma}}
+\newcommand{\tU}{\tilde{\mathbf{U}}}
+\newcommand{\tH}{\tilde{\mathbf{H}}}
+\newcommand{\tw}{w}
+\newcommand{\twt}{\tilde{w}}
+\newcommand{\muEB}{\mu_{\mathrm{EB}}}
+\newcommand{\hmuEB}{\hat{\mu}_{\mathrm{EB}}}
+\newcommand{\hmuEBr}{\hat{\mu}_{\mathrm{EB}}^{(r)}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+
+\title{Asymptotic Equivalence Between SDR Replicate Variance and Estimating-Equation Sandwich Variance}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Before presenting the complete, unified proof, note an important mathematical distinction: $\hbthetar - \hbtheta$ is of order $O_p(n^{-1/2})$, not $o(1/n)$, whereas the linearization approximation error and the variance itself are of order $O_p(n^{-1})$. This document first explains why $\hbthetar - \hbtheta = O_p(n^{-1/2})$ holds (and why $o(1/n)$ would break variance estimation), and then provides the complete end-to-end derivation connecting Successive Difference Replication (SDR) variance to the estimating-equation sandwich estimator for entropy balancing.
+\end{abstract}
+
+\section{Part 1: Why $\hbthetar - \hbtheta = O_p(n^{-1/2})$ (and Not $o(1/n)$)}
+
+\subsection{Intuitive Check via the Variance Formula}
+
+Consider the replicate variance formula:
+\begin{equation}
+\widehat{\Var}_{\mathrm{rep}}(\hbtheta)
+= c \sum_{r=1}^{R} \left(\hbthetar - \hbtheta\right)\left(\hbthetar - \hbtheta\right)^{\top}.
+\end{equation}
+For a sample of size $n$, the true variance of a parameter estimate $\hbtheta$ shrinks proportionally to $1/n$, meaning $\widehat{\Var}_{\mathrm{rep}}(\hbtheta)$ must be of order $O_p(n^{-1})$.
+\begin{itemize}
+  \item Because $R$ is fixed (e.g., $R = 80$) and $c = 4/R$ is constant, each squared term $\left(\hbthetar - \hbtheta\right)^2$ must have order $O_p(n^{-1})$.
+  \item Taking the square root shows that $\hbthetar - \hbtheta$ must have order $\sqrt{O_p(n^{-1})} = O_p(n^{-1/2})$.
+  \item If $\hbthetar - \hbtheta$ were $o(1/n)$, squaring it would make the variance $o(n^{-2})$, collapsing to zero far too fast and severely underestimating the true sampling variance.
+\end{itemize}
+
+\subsection{Where $O_p(n^{-1})$ Actually Appears}
+
+In the proof below, $O_p(n^{-1})$ (which is also $o_p(n^{-1/2})$) is the rate of the error between the exact replicate perturbation and its linear approximation:
+\begin{equation}
+\left(\hbthetar - \hbtheta\right)
+- \left(-\tH(\hbtheta)^{-1} \sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbtheta)\right)
+= O_p(n^{-1}).
+\end{equation}
+
+\subsection{Three-Line Proof That $\hbthetar - \hbtheta = O_p(n^{-1/2})$}
+
+\begin{enumerate}
+  \item \textbf{Apply the Mean Value Theorem.} Since $\hbthetar$ solves $\tU^{(r)}(\hbthetar) = \mathbf{0}$, expanding $\tU^{(r)}(\hbthetar)$ around $\hbtheta$ gives
+  \begin{equation}
+  \mathbf{0}
+  = \tU^{(r)}(\hbthetar)
+  = \tU^{(r)}(\hbtheta) + \tH^{(r)}(\bbthetar)\left(\hbthetar - \hbtheta\right),
+  \end{equation}
+  where $\bbthetar$ lies between $\hbtheta$ and $\hbthetar$, and
+  \[
+  \tH^{(r)}(\btheta) = \sum_{i \in S} \twt_i^{(r)} \frac{\partial \bpsi_i(\btheta)}{\partial \btheta^{\top}}.
+  \]
+
+  \item \textbf{Determine the rate of $\tU^{(r)}(\hbtheta)$.} Because $\hbtheta$ solves the full-sample equation $\tU(\hbtheta) = \sum_{i \in S} \twt_i \bpsi_i(\hbtheta) = \mathbf{0}$, subtracting $\tU(\hbtheta)$ does not change the value:
+  \begin{equation}
+  \tU^{(r)}(\hbtheta)
+  = \tU^{(r)}(\hbtheta) - \tU(\hbtheta)
+  = \sum_{i \in S} \left(\twt_i^{(r)} - \twt_i\right) \bpsi_i(\hbtheta)
+  = O_p(n^{-1/2}).
+  \end{equation}
+  By standard survey replication regularity conditions, replicate-minus-full-sample weighted averages converge at the root-$n$ rate $O_p(n^{-1/2})$.
+
+  \item \textbf{Solve for $\hbthetar - \hbtheta$.} Assuming $\tH^{(r)}(\bbthetar)$ is invertible with bounded inverse $[\tH^{(r)}(\bbthetar)]^{-1} = O_p(1)$,
+  \begin{equation}
+  \hbthetar - \hbtheta
+  = -\left[\tH^{(r)}(\bbthetar)\right]^{-1} \tU^{(r)}(\hbtheta)
+  = O_p(1) \cdot O_p(n^{-1/2})
+  = O_p(n^{-1/2}).
+  \end{equation}
+\end{enumerate}
+
+\section{Part 2: Complete Proof of Asymptotic Equivalence Between SDR and EE Variance}
+
+\subsection{Setup: Normalized Weights and Estimating Equations}
+
+In a survey sample $S$ of size $n$ drawn from a population of size $N$, raw survey weights $w_i$ sum approximately to the population size ($\sum_{i \in S} w_i \approx N$), meaning each raw weight scales like $w_i \approx N/n$. Similarly, each set of replicate weights $w_i^{(r)}$ ($r = 1, \dots, R$) sums approximately to $N$.
+
+To remove $N$ from every equation and place everything on a clean per-unit (sample average) scale, define the normalized full-sample weights and normalized replicate weights:
+\begin{equation}
+\twt_i = \frac{w_i}{N}, \qquad \twt_i^{(r)} = \frac{w_i^{(r)}}{N}.
+\end{equation}
+Because $w_i \approx N/n$, dividing by $N$ means that both $\twt_i$ and $\twt_i^{(r)}$ scale like $1/n$, and their sums across the sample are approximately $1$ ($\sum_{i \in S} \twt_i \approx 1$). Multiplying an estimating equation by the positive constant $1/N$ does not change its root.
+
+Let $\btheta = (\blambda^{\top}, \muEB)^{\top} \in \R^{p+1}$ denote the stacked vector of unknown parameters, and let $\bpsi_i(\btheta) \in \R^{p+1}$ denote the unit-level estimating function evaluated for unit $i$.
+
+\begin{enumerate}
+  \item \textbf{The Full-Sample Estimator ($\hbtheta$).} The full-sample point estimate $\hbtheta$ solves
+  \begin{equation}
+  \tU(\hbtheta) = \sum_{i \in S} \twt_i \bpsi_i(\hbtheta) = \mathbf{0}.
+  \end{equation}
+
+  \item \textbf{The Hypothetical Replicate-Specific Estimator ($\hbthetar$).} Re-estimating the entropy balancing and weighted mean system separately for replicate $r$ yields $\hbthetar$ solving
+  \begin{equation}
+  \tU^{(r)}(\hbthetar) = \sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbthetar) = \mathbf{0}.
+  \end{equation}
+
+  \item \textbf{The Direct Replicate Variance Estimator.} With Successive Difference Replication (SDR) scaling constant $c = 4/R$, the variance estimator obtained by re-solving the nonlinear system $R$ times is
+  \begin{equation}
+  \widehat{\Var}_{\mathrm{rep}}(\hbtheta)
+  = c \sum_{r=1}^{R} \left(\hbthetar - \hbtheta\right)\left(\hbthetar - \hbtheta\right)^{\top}.
+  \end{equation}
+\end{enumerate}
+
+\paragraph{Goal of the Proof.} We show that we need not solve $\tU^{(r)}(\hbthetar) = \mathbf{0}$ in each replicate. Expressing $\hbthetar - \hbtheta$ via a linear formula evaluated only at $\hbtheta$ produces a variance estimator matching $\widehat{\Var}_{\mathrm{rep}}(\hbtheta)$ up to an asymptotically negligible error.
+
+\subsection{Step 1: First-Order Taylor Expansion of the Replicate Equation}
+
+Because $\hbthetar$ lies within an $O_p(n^{-1/2})$ neighborhood of $\hbtheta$, a first-order multivariable Taylor expansion of $\tU^{(r)}(\hbthetar)$ around $\hbtheta$ gives
+\begin{equation}
+\tU^{(r)}(\hbthetar)
+= \tU^{(r)}(\hbtheta)
++ \left[\frac{\partial \tU^{(r)}(\hbtheta)}{\partial \btheta^{\top}}\right]\left(\hbthetar - \hbtheta\right)
++ \mathbf{R}_n^{(r)}.
+\end{equation}
+Inspecting each component:
+\begin{itemize}
+  \item \textbf{Left-hand side:} $\tU^{(r)}(\hbthetar) = \mathbf{0}$ by definition of $\hbthetar$.
+  \item \textbf{First term on the right:} $\tU^{(r)}(\hbtheta) = \sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbtheta) \neq \mathbf{0}$.
+  \item \textbf{Derivative matrix:}
+  \begin{equation}
+  \tH^{(r)}(\hbtheta)
+  \equiv \frac{\partial \tU^{(r)}(\hbtheta)}{\partial \btheta^{\top}}
+  = \sum_{i \in S} \twt_i^{(r)} \frac{\partial \bpsi_i(\hbtheta)}{\partial \btheta^{\top}}.
+  \end{equation}
+  \item \textbf{Taylor remainder:} $\mathbf{R}_n^{(r)} = O_p\!\left(\norm{\hbthetar - \hbtheta}^2\right) = O_p\!\left((n^{-1/2})^2\right) = O_p(n^{-1})$.
+\end{itemize}
+Substituting these pieces yields
+\begin{equation}
+\mathbf{0}
+= \sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbtheta)
++ \tH^{(r)}(\hbtheta)\left(\hbthetar - \hbtheta\right)
++ O_p(n^{-1}).
+\end{equation}
+
+\subsection{Step 2: Replacing the Replicate Jacobian with the Full-Sample Jacobian}
+
+Define the fixed full-sample Jacobian matrix:
+\begin{equation}
+\tH(\hbtheta) = \sum_{i \in S} \twt_i \frac{\partial \bpsi_i(\hbtheta)}{\partial \btheta^{\top}}.
+\end{equation}
+Their difference is
+\begin{equation}
+\tH^{(r)}(\hbtheta) - \tH(\hbtheta)
+= \sum_{i \in S} \left(\twt_i^{(r)} - \twt_i\right) \frac{\partial \bpsi_i(\hbtheta)}{\partial \btheta^{\top}}.
+\end{equation}
+Under standard survey replication regularity conditions (Wolter, 2007; Shao \& Tu, 1995), replicate-weighted averages approximate full-sample weighted averages of $\mathbf{A}_i(\hbtheta) = \partial \bpsi_i(\hbtheta)/\partial \btheta^{\top}$ at rate $O_p(n^{-1/2})$:
+\begin{equation}
+\sum_{i \in S} \left(\twt_i^{(r)} - \twt_i\right) \mathbf{A}_i(\hbtheta) = O_p(n^{-1/2}),
+\end{equation}
+so $\tH^{(r)}(\hbtheta) = \tH(\hbtheta) + O_p(n^{-1/2})$. Substituting this into the Step 1 equation and expanding gives
+\begin{align}
+\mathbf{0}
+&= \sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbtheta)
++ \left[\tH(\hbtheta) + O_p(n^{-1/2})\right]\left(\hbthetar - \hbtheta\right)
++ O_p(n^{-1}) \nonumber \\
+&= \sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbtheta)
++ \tH(\hbtheta)\left(\hbthetar - \hbtheta\right)
++ \underbrace{O_p(n^{-1/2}) \cdot \left(\hbthetar - \hbtheta\right)}_{O_p(n^{-1/2}) \cdot O_p(n^{-1/2}) = O_p(n^{-1})}
++ O_p(n^{-1}).
+\end{align}
+Combining both $O_p(n^{-1})$ remainders gives
+\begin{equation}
+\mathbf{0}
+= \sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbtheta)
++ \tH(\hbtheta)\left(\hbthetar - \hbtheta\right)
++ O_p(n^{-1}).
+\end{equation}
+
+\subsection{Step 3: Solving Explicitly for the Replicate Deviation}
+
+Rearranging and multiplying on the left by $\tH(\hbtheta)^{-1} = O_p(1)$ (assuming convergence to an invertible population matrix $\mathbf{H}_0$) yields
+\begin{equation}
+\hbthetar - \hbtheta
+= -\tH(\hbtheta)^{-1} \sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbtheta)
++ O_p(n^{-1}).
+\end{equation}
+Let $\mathbf{e}_{\mu} = (0, \dots, 0, 1)^{\top} \in \R^{p+1}$ so that $\mathbf{e}_{\mu}^{\top}\hbtheta = \hmuEB$. Multiplying on the left by $\mathbf{e}_{\mu}^{\top}$ gives
+\begin{equation}
+\hmuEBr - \hmuEB
+= \mathbf{e}_{\mu}^{\top}\left(\hbthetar - \hbtheta\right)
+= \sum_{i \in S} \twt_i^{(r)} \underbrace{\left[-\mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1}\bpsi_i(\hbtheta)\right]}_{\tilde{z}_i}
++ O_p(n^{-1}).
+\end{equation}
+Defining the normalized linearized pseudo-value $\tilde{z}_i = -\mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1}\bpsi_i(\hbtheta)$, we obtain
+\begin{equation}
+\hmuEBr - \hmuEB = \sum_{i \in S} \twt_i^{(r)} \tilde{z}_i + O_p(n^{-1}).
+\end{equation}
+
+\subsection{Step 4: Connecting to the Full-Sample Sum and Proving Variance Equivalence}
+
+Define
+\begin{equation}
+\hat{Z} = \sum_{i \in S} \twt_i \tilde{z}_i, \qquad
+\hat{Z}^{(r)} = \sum_{i \in S} \twt_i^{(r)} \tilde{z}_i.
+\end{equation}
+Because $\sum_{i \in S} \twt_i \bpsi_i(\hbtheta) = \mathbf{0}$,
+\begin{equation}
+\hat{Z}
+= -\mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1} \left(\sum_{i \in S} \twt_i \bpsi_i(\hbtheta)\right)
+= -\mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1}\mathbf{0}
+= 0.
+\end{equation}
+Thus $\hat{Z}^{(r)} - \hat{Z} = \hat{Z}^{(r)}$, and the Step 3 expansion becomes
+\begin{equation}
+\hmuEBr - \hmuEB = \hat{Z}^{(r)} - \hat{Z} + O_p(n^{-1}).
+\end{equation}
+Squaring this relation with $\hat{Z}^{(r)} - \hat{Z} = O_p(n^{-1/2})$ gives
+\begin{align}
+\left(\hmuEBr - \hmuEB\right)^2
+&= \left[\left(\hat{Z}^{(r)} - \hat{Z}\right) + O_p(n^{-1})\right]^2 \nonumber \\
+&= \left(\hat{Z}^{(r)} - \hat{Z}\right)^2
++ 2\underbrace{\left(\hat{Z}^{(r)} - \hat{Z}\right)}_{O_p(n^{-1/2})} \cdot O_p(n^{-1})
++ \left(O_p(n^{-1})\right)^2 \nonumber \\
+&= \left(\hat{Z}^{(r)} - \hat{Z}\right)^2 + O_p(n^{-3/2}) + O_p(n^{-2}) \nonumber \\
+&= \left(\hat{Z}^{(r)} - \hat{Z}\right)^2 + O_p(n^{-3/2}).
+\end{align}
+Summing across $r = 1, \dots, R$ with fixed $R$ and $c = 4/R$ yields
+\begin{equation}
+\widehat{\Var}_{\mathrm{rep}}(\hmuEB)
+= c \sum_{r=1}^{R} \left(\hat{Z}^{(r)} - \hat{Z}\right)^2 + O_p(n^{-3/2}).
+\end{equation}
+
+To identify the leading sum with the estimating-equation sandwich variance estimator $\widehat{\Var}_{\mathrm{EE\text{-}SDR}}(\hmuEB)$:
+\begin{enumerate}
+  \item Using $\hat{Z} = 0$ and $\tU^{(r)}(\hbtheta) = \sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbtheta)$,
+  \begin{equation}
+  \hat{Z}^{(r)} - \hat{Z}
+  = -\mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1}\tU^{(r)}(\hbtheta).
+  \end{equation}
+
+  \item Squaring this scalar via $a^2 = a a^{\top}$,
+  \begin{align}
+  \left(\hat{Z}^{(r)} - \hat{Z}\right)^2
+  &= \left(-\mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1}\tU^{(r)}(\hbtheta)\right)
+     \left(-\mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1}\tU^{(r)}(\hbtheta)\right)^{\top} \nonumber \\
+  &= \mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1}
+     \left[\tU^{(r)}(\hbtheta)\tU^{(r)}(\hbtheta)^{\top}\right]
+     \tH(\hbtheta)^{-\top}\mathbf{e}_{\mu}.
+  \end{align}
+
+  \item Multiplying by $c$ and summing over $r = 1, \dots, R$,
+  \begin{align}
+  c \sum_{r=1}^{R} \left(\hat{Z}^{(r)} - \hat{Z}\right)^2
+  &= \mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1}
+     \underbrace{\left[c \sum_{r=1}^{R} \tU^{(r)}(\hbtheta)\tU^{(r)}(\hbtheta)^{\top}\right]}_{\widehat{\bSigma}_{\mathrm{SDR}}(\hbtheta)}
+     \tH(\hbtheta)^{-\top}\mathbf{e}_{\mu} \nonumber \\
+  &\equiv \widehat{\Var}_{\mathrm{EE\text{-}SDR}}(\hmuEB).
+  \end{align}
+\end{enumerate}
+
+\begin{proposition}
+Under the regularity conditions above,
+\begin{equation}
+\widehat{\Var}_{\mathrm{rep}}(\hmuEB)
+= \widehat{\Var}_{\mathrm{EE\text{-}SDR}}(\hmuEB) + O_p(n^{-3/2}),
+\end{equation}
+and therefore the relative discrepancy satisfies
+\begin{equation}
+\frac{\widehat{\Var}_{\mathrm{rep}}(\hmuEB) - \widehat{\Var}_{\mathrm{EE\text{-}SDR}}(\hmuEB)}
+     {\widehat{\Var}_{\mathrm{EE\text{-}SDR}}(\hmuEB)}
+= \frac{O_p(n^{-3/2})}{O_p(n^{-1})}
+= O_p(n^{-1/2}) \xrightarrow{p} 0.
+\end{equation}
+\end{proposition}
+
+\begin{remark}[Scale Invariance Check]
+Although $\twt_i = w_i / N$ clarifies asymptotic rates, $N$ is not required in computation: dividing weights by $N$ multiplies $\mathbf{H}(\hbtheta)^{-1}$ by $N$ and divides $\sum_{i \in S} w_i^{(r)} \bpsi_i(\hbtheta)$ by $N$, so $N \cdot (1/N) = 1$ identically:
+\begin{equation}
+-\mathbf{e}_{\mu}^{\top}\tH(\hbtheta)^{-1}\sum_{i \in S} \twt_i^{(r)} \bpsi_i(\hbtheta)
+\equiv -\mathbf{e}_{\mu}^{\top}\mathbf{H}(\hbtheta)^{-1}\sum_{i \in S} w_i^{(r)} \bpsi_i(\hbtheta).
+\end{equation}
+Thus the normalized derivation proves the $O_p(n^{-3/2})$ error rate while the unnormalized formula yields the identical numerical variance estimate.
+\end{remark}
+
+\end{document}

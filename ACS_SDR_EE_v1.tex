@@ -1,0 +1,193 @@
+\documentclass[11pt, letterpaper]{article}
+
+% Essential packages for mathematical typography and layout
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\geometry{margin=1in}
+
+\title{\textbf{Design-Based Estimating Equations with Successive Difference Replication (SDR): Logistic Regression and Superpopulation Inference}}
+\author{Statistical Documentation}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This document presents a plain-English, step-by-step mathematical exposition of Successive Difference Replication (SDR) variance estimation using Estimating Equations (EE). Intended for readers with a foundational background in mathematical statistics, the exposition begins with a design-based formulation of logistic (binomial) regression, derives the closed-form linearized sandwich variance estimator using SDR weights, and concludes by contrasting finite-population (pure design-based) and superpopulation (joint design-model) interpretations of the resulting inference.
+\end{abstract}
+
+\section{Design-Based Logistic Regression with SDR Weights}
+
+\subsection{Design-Based Setup and Population Parameter Definition}
+
+Under the \textbf{design-based (or randomization-based) framework}, a finite population of size $N$, denoted $U = \{1, 2, \dots, N\}$, is treated as a fixed, deterministic collection of constants. For each unit $i \in U$, we assume there is a fixed binary outcome $y_i \in \{0, 1\}$ and a fixed $p$-dimensional column vector of covariates $\mathbf{x}_i = (1, x_{i1}, \dots, x_{i,p-1})^\top$. Neither $y_i$ nor $\mathbf{x}_i$ is treated as a random variable. Instead, the only random variables in the system are the sample inclusion indicators $I_i \in \{0, 1\}$ (along with any random weight adjustments), which govern whether unit $i$ is selected into the observed sample $s \subset U$.
+
+In this framework, we define the true finite-population parameter vector $\boldsymbol{\beta}_N \in \mathbb{R}^p$ as the root of the census estimating equations. Specifically, if we could observe all $N$ units in the finite population, $\boldsymbol{\beta}_N$ would be the unique vector that sets the sum of the population score functions to zero:
+\begin{equation}
+\mathbf{U}_N(\boldsymbol{\beta}) = \sum_{i=1}^{N} \mathbf{x}_i \left( y_i - \pi_i(\boldsymbol{\beta}) \right) = \mathbf{0},
+\end{equation}
+where $\pi_i(\boldsymbol{\beta})$ is the logistic link function evaluated at the linear predictor $\eta_i = \mathbf{x}_i^\top \boldsymbol{\beta}$:
+\begin{equation}
+\pi_i(\boldsymbol{\beta}) = \frac{\exp(\mathbf{x}_i^\top \boldsymbol{\beta})}{1 + \exp(\mathbf{x}_i^\top \boldsymbol{\beta})} = \left( 1 + \exp(-\mathbf{x}_i^\top \boldsymbol{\beta}) \right)^{-1}.
+\end{equation}
+
+Because we observe only a sample $s \subset U$, we introduce the random sample inclusion indicator $I_i$, where $I_i = 1$ if unit $i \in s$ and $I_i = 0$ otherwise. Let $\pi_{0i} = P(I_i = 1)$ denote the known inclusion probability for unit $i$, so that its basic design weight is $w_i = 1/\pi_{0i}$ (or an adjusted survey weight incorporating nonresponse and calibration).
+
+To estimate $\boldsymbol{\beta}_N$ from the sample, we construct the sample-weighted estimating equations by weighting each sampled unit's score function by $w_i$:
+\begin{equation}
+\widehat{\mathbf{U}}(\boldsymbol{\beta}) = \sum_{i=1}^{N} I_i w_i \mathbf{x}_i \left( y_i - \pi_i(\boldsymbol{\beta}) \right) = \mathbf{0}.
+\end{equation}
+Notice that all stochastic variation in $\widehat{\mathbf{U}}(\boldsymbol{\beta})$ arises solely from the random indicators $I_i$ (and any random weight adjustments), whereas $y_i$ and $\mathbf{x}_i$ remain fixed constants. The full-sample point estimator $\hat{\boldsymbol{\beta}}$ is the root of this $p$-dimensional system of nonlinear equations, typically obtained numerically via iterative algorithms such as Newton-Raphson or Fisher scoring.
+
+\subsection{Direct SDR Variance versus Linearized EE SDR Variance}
+
+To estimate the $p \times p$ design-based covariance matrix of $\hat{\boldsymbol{\beta}}$ via Successive Difference Replication (SDR) with $R$ replicates, let $w_{ir}$ denote the $r$-th replicate weight for unit $i$ for $r \in \{1, 2, \dots, R\}$ (with $w_{ir} = 0$ whenever $I_i = 0$).
+
+In the \textbf{direct (non-EE) SDR approach}, one defines the $r$-th replicate estimating equation:
+\begin{equation}
+\widehat{\mathbf{U}}_r(\boldsymbol{\beta}) = \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i \left( y_i - \pi_i(\boldsymbol{\beta}) \right) = \mathbf{0}.
+\end{equation}
+One must then execute a nonlinear numerical optimization algorithm $R$ separate times to locate the exact root $\hat{\boldsymbol{\beta}}_r$ for each replicate $r = 1, \dots, R$, and subsequently compute the $p \times p$ SDR covariance matrix:
+\begin{equation}
+\widehat{\mathbf{V}}_{\text{Direct}}(\hat{\boldsymbol{\beta}}) = \frac{4}{R} \sum_{r=1}^{R} \left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right)\left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right)^\top.
+\end{equation}
+Re-running iterative optimization $R$ times can be computationally burdensome. Moreover, in small domains or models with rare binary outcomes, individual replicates may experience quasi-complete separation, causing the numerical solver to diverge or fail to converge.
+
+In the \textbf{Estimating Equation (EE) SDR approach}, we solve the nonlinear system only once to obtain the full-sample estimator $\hat{\boldsymbol{\beta}}$, and we derive a closed-form linear approximation for the replicate deviation vector $(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}})$.
+
+\subsection{Step-by-Step Derivation of the Closed-Form EE Approximation}
+
+We start from the defining equation for the $r$-th replicate estimator, $\widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}_r) = \mathbf{0}$. Expanding the vector-valued function $\widehat{\mathbf{U}}_r(\boldsymbol{\beta})$ around the full-sample point estimate $\hat{\boldsymbol{\beta}}$ via a first-order multivariate Taylor series yields
+\begin{equation}
+\mathbf{0} = \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}_r) \approx \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) + \left. \frac{\partial \widehat{\mathbf{U}}_r(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} \right\vert_{\boldsymbol{\beta} = \hat{\boldsymbol{\beta}}} \left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right).
+\end{equation}
+
+To express this approximation in closed form, we evaluate the $p \times p$ Jacobian matrix of partial derivatives $\frac{\partial \widehat{\mathbf{U}}_r(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top}$ step-by-step.
+
+First, we differentiate the scalar logistic function $\pi_i(\eta_i) = \frac{\exp(\eta_i)}{1 + \exp(\eta_i)}$ with respect to the scalar linear predictor $\eta_i = \mathbf{x}_i^\top \boldsymbol{\beta}$. Applying the quotient rule gives
+\begin{align}
+\frac{d \pi_i(\eta_i)}{d \eta_i} &= \frac{\exp(\eta_i)\left(1 + \exp(\eta_i)\right) - \exp(\eta_i)\exp(\eta_i)}{\left(1 + \exp(\eta_i)\right)^2} \nonumber \\
+&= \frac{\exp(\eta_i)}{\left(1 + \exp(\eta_i)\right)^2} \nonumber \\
+&= \left(\frac{\exp(\eta_i)}{1 + \exp(\eta_i)}\right) \left(\frac{1}{1 + \exp(\eta_i)}\right) \nonumber \\
+&= \pi_i(\boldsymbol{\beta})\left(1 - \pi_i(\boldsymbol{\beta})\right).
+\end{align}
+
+Second, we apply the multivariable chain rule to obtain the $1 \times p$ gradient row vector of $\pi_i(\boldsymbol{\beta})$ with respect to $\boldsymbol{\beta}^\top$. Because $\frac{\partial (\mathbf{x}_i^\top \boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} = \mathbf{x}_i^\top$, we have
+\begin{equation}
+\frac{\partial \pi_i(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} = \frac{d \pi_i(\eta_i)}{d \eta_i} \frac{\partial (\mathbf{x}_i^\top \boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} = \pi_i(\boldsymbol{\beta})\left(1 - \pi_i(\boldsymbol{\beta})\right) \mathbf{x}_i^\top.
+\end{equation}
+
+Third, we differentiate the $r$-th replicate estimating function $\widehat{\mathbf{U}}_r(\boldsymbol{\beta})$ with respect to $\boldsymbol{\beta}^\top$. Since $I_i$, $w_{ir}$, $\mathbf{x}_i$, and $y_i$ do not depend on $\boldsymbol{\beta}$, the differential operator passes linearly inside the summation directly to $\pi_i(\boldsymbol{\beta})$:
+\begin{align}
+\frac{\partial \widehat{\mathbf{U}}_r(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} &= \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i \left( -\frac{\partial \pi_i(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} \right) \nonumber \\
+&= -\sum_{i=1}^{N} I_i w_{ir} \pi_i(\boldsymbol{\beta})\left(1 - \pi_i(\boldsymbol{\beta})\right) \mathbf{x}_i \mathbf{x}_i^\top.
+\end{align}
+
+In accordance with standard estimating equation theory, we replace this replicate-specific Jacobian with the full-sample Jacobian matrix evaluated at $\hat{\boldsymbol{\beta}}$ (using the primary survey weights $w_i$), as the discrepancy between replicate weights and full-sample weights inside the Jacobian is of smaller asymptotic order. Let $\hat{\pi}_i = \pi_i(\hat{\boldsymbol{\beta}})$ denote the full-sample fitted probability for unit $i$. The full-sample Jacobian matrix is
+\begin{equation}
+\widehat{\mathbf{J}} = \left. \frac{\partial \widehat{\mathbf{U}}(\boldsymbol{\beta})}{\partial \boldsymbol{\beta}^\top} \right\vert_{\boldsymbol{\beta} = \hat{\boldsymbol{\beta}}} = -\sum_{i=1}^{N} I_i w_i \hat{\pi}_i (1 - \hat{\pi}_i) \mathbf{x}_i \mathbf{x}_i^\top.
+\end{equation}
+
+Substituting $\widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}})$ and $\widehat{\mathbf{J}}$ into the first-order Taylor expansion produces the linear system
+\begin{equation}
+\mathbf{0} \approx \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i (y_i - \hat{\pi}_i) + \widehat{\mathbf{J}} \left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right).
+\end{equation}
+Moving the Jacobian term to the left-hand side gives
+\begin{equation}
+-\widehat{\mathbf{J}} \left(\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}\right) \approx \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i (y_i - \hat{\pi}_i).
+\end{equation}
+Assuming the $p \times p$ information matrix $-\widehat{\mathbf{J}}$ is nonsingular, multiplying both sides on the left by $(-\widehat{\mathbf{J}})^{-1}$ yields the closed-form linearized replicate deviation:
+\begin{equation}
+\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}} \approx (-\widehat{\mathbf{J}})^{-1} \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i (y_i - \hat{\pi}_i) = (-\widehat{\mathbf{J}})^{-1} \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}).
+\end{equation}
+
+\subsection{Final SDR Sandwich Variance Estimator}
+
+We now substitute this linearized approximation for $\hat{\boldsymbol{\beta}}_r - \hat{\boldsymbol{\beta}}$ into the SDR variance formula. Applying the matrix transpose identity $(\mathbf{A}\mathbf{b})(\mathbf{A}\mathbf{b})^\top = \mathbf{A}\mathbf{b}\mathbf{b}^\top\mathbf{A}^\top$ and noting that $(-\widehat{\mathbf{J}})^{-1}$ is symmetric, we factor the inverse information matrices outside the summation over the $R$ replicates:
+\begin{align}
+\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}}) &= \frac{4}{R} \sum_{r=1}^{R} \left[ (-\widehat{\mathbf{J}})^{-1} \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) \right] \left[ (-\widehat{\mathbf{J}})^{-1} \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) \right]^\top \nonumber \\
+&= (-\widehat{\mathbf{J}})^{-1} \left[ \frac{4}{R} \sum_{r=1}^{R} \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) \widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}})^\top \right] (-\widehat{\mathbf{J}})^{-1},
+\end{align}
+where $\widehat{\mathbf{U}}_r(\hat{\boldsymbol{\beta}}) = \sum_{i=1}^{N} I_i w_{ir} \mathbf{x}_i (y_i - \hat{\pi}_i)$ is the $r$-th replicate-weighted sum of the full-sample score vectors, and $(-\widehat{\mathbf{J}})^{-1} = \left( \sum_{i=1}^{N} I_i w_i \hat{\pi}_i (1 - \hat{\pi}_i) \mathbf{x}_i \mathbf{x}_i^\top \right)^{-1}$.
+
+This expression is the classic \textbf{design-based sandwich variance estimator} for SDR. It generalizes the univariate sample mean variance estimator directly into matrix form, allowing design-based standard errors for logistic regression coefficients to be calculated in a single pass without re-fitting the model across the $R$ replicates.
+
+\section{Finite-Population vs. Superpopulation Inference in Survey Estimating Equations}
+
+When applying Estimating Equations and SDR to survey data, the distinction between \textbf{finite-population} and \textbf{superpopulation} inference determines the exact target parameter being estimated and the sources of stochastic variation captured by the variance estimator. Although both frameworks yield the exact same point estimator $\hat{\boldsymbol{\beta}}$, they define different target parameters and attach distinct statistical interpretations to the sandwich covariance matrix $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$.
+
+\subsection{The Finite-Population (Pure Design-Based) Interpretation}
+
+Under the pure design-based framework developed in Section 1, the finite population $U = \{1, 2, \dots, N\}$ is viewed as a fixed, deterministic set of constants. No probability distribution is assumed to have generated the observations $(y_i, \mathbf{x}_i)$.
+
+In this setting, the target of inference is the \textbf{census parameter} $\boldsymbol{\beta}_N$, defined solely as the root of the unweighted finite-population estimating equations:
+\begin{equation}
+\mathbf{U}_N(\boldsymbol{\beta}_N) = \sum_{i=1}^{N} \boldsymbol{\psi}(y_i, \mathbf{x}_i; \boldsymbol{\beta}_N) = \mathbf{0},
+\end{equation}
+where $\boldsymbol{\psi}(y_i, \mathbf{x}_i; \boldsymbol{\beta})$ denotes the unit-level estimating function (for instance, $\mathbf{x}_i(y_i - \pi_i(\boldsymbol{\beta}))$ in logistic regression). Because the population values are non-random constants, $\boldsymbol{\beta}_N$ is a fixed descriptive summary of the existing finite population. It requires no parametric model assumptions; even if a logistic curve does not accurately represent the true relationship between $\mathbf{x}_i$ and $y_i$ in the population, $\boldsymbol{\beta}_N$ remains uniquely defined as the best-fitting logistic projection across all $N$ units.
+
+Here, the \textbf{sole source of randomness} is the probability sampling mechanism, governed by the random sample inclusion indicators $I_1, \dots, I_N$. Consequently, the target variance is the pure design variance $\text{Var}_p(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_N)$, where the subscript $p$ denotes expectation over all possible samples $s \subset U$ selectable under the survey design. If a complete census were conducted ($n = N$ with $I_i = 1$ for all $i \in U$), the estimator $\hat{\boldsymbol{\beta}}$ would equal $\boldsymbol{\beta}_N$ identically, and the design variance would vanish.
+
+\subsection{The Superpopulation (Model-Assisted / Joint Design-Model) Interpretation}
+
+In analytical research across fields such as epidemiology, economics, and the social sciences, investigators typically aim to uncover general scientific relationships that extend beyond a specific finite population at a single point in time. This objective motivates the \textbf{superpopulation framework}.
+
+Under the superpopulation framework, the finite population $U$ of size $N$ is treated as a random realization generated from an infinite theoretical \textbf{superpopulation model} $\xi$. Under $\xi$, the random pairs $(Y_i, \mathbf{X}_i)$ for $i = 1, \dots, N$ are independent and identically distributed (or follow a specified stochastic data-generating process) governed by an underlying structural parameter $\boldsymbol{\beta}_0$.
+
+In this context, the target of inference is the \textbf{superpopulation parameter} $\boldsymbol{\beta}_0$, defined as the root of the expected estimating equations under the superpopulation model $\xi$:
+\begin{equation}
+E_\xi\left[\boldsymbol{\psi}(Y_i, \mathbf{X}_i; \boldsymbol{\beta}_0)\right] = \mathbf{0}.
+\end{equation}
+Under this framework, \textbf{two distinct sources of randomness} separate the sample estimator $\hat{\boldsymbol{\beta}}$ from the true superpopulation parameter $\boldsymbol{\beta}_0$. Decomposing the total estimation error into two additive components makes this distinction explicit:
+\begin{equation}
+\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_0 = \underbrace{(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_N)}_{\text{Sampling Error } (p)} + \underbrace{(\boldsymbol{\beta}_N - \boldsymbol{\beta}_0)}_{\text{Superpopulation Model Error } (\xi)}.
+\end{equation}
+The first term, $(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_N)$, represents the \textbf{sampling error} arising because we observe only a sample $s \subset U$ rather than the entire finite population. The second term, $(\boldsymbol{\beta}_N - \boldsymbol{\beta}_0)$, represents the \textbf{model error} (or finite-population realization error) arising because a finite population of size $N$ naturally fluctuates around the infinite superpopulation expectation $E_\xi[\cdot]$.
+
+By the Law of Total Variance, the total joint variance of $\hat{\boldsymbol{\beta}}$ around $\boldsymbol{\beta}_0$ decomposes into the expected design variance plus the superpopulation variance of the census parameter:
+\begin{equation}
+\text{Var}_{\xi p}(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_0) = E_\xi\left[\text{Var}_p(\hat{\boldsymbol{\beta}} \mid U)\right] + \text{Var}_\xi(\boldsymbol{\beta}_N).
+\end{equation}
+Even if we observed a 100\% census of the finite population ($n = N$), the sampling variance term $E_\xi[\text{Var}_p(\hat{\boldsymbol{\beta}} \mid U)]$ would drop to zero, whereas the model variance term $\text{Var}_\xi(\boldsymbol{\beta}_N)$ would remain strictly positive because the finite population itself is a single random realization drawn from $\xi$.
+
+\subsection{How SDR Estimating Equations Bridge Both Interpretations}
+
+A foundational result in survey sampling theory demonstrates how a single SDR sandwich variance estimator operates seamlessly under both frameworks. In practice, SDR replicate weights $w_{ir}$ constructed by statistical agencies (such as the U.S. Census Bureau for the American Community Survey) are calibrated to reflect variance \textbf{with replacement}—that is, they omit finite-population correction factors $(1 - f)$, where $f = n/N$ is the sampling fraction.
+
+When a replication variance estimator omits the finite-population correction factor, it exhibits a valuable dual property:
+First, under the \textbf{finite-population interpretation}, $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ consistently estimates the pure design variance $\text{Var}_p(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_N)$ up to a negligible $O(n/N)$ factor whenever the sampling fraction $n/N$ is small. Second, under the \textbf{superpopulation interpretation}, omitting the finite-population correction factor automatically accounts for the additional superpopulation variance component $\text{Var}_\xi(\boldsymbol{\beta}_N)$. Algebraically, when the sampling fraction is small—or whenever design variance is estimated via a with-replacement replication scheme such as standard SDR—the expectation of $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ converges directly to the \textbf{total joint variance} $\text{Var}_{\xi p}(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_0)$.
+
+\subsection{Summary Comparison and Practical Implications}
+
+Table~\ref{tab:comparison} summarizes the key mathematical and conceptual distinctions between the two inferential frameworks when applying SDR estimating equations.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of Finite-Population and Superpopulation Inference for Survey Estimating Equations}
+\label{tab:comparison}
+\begin{tabular}{p{3.4cm} p{5.6cm} p{5.6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Finite-Population (Design-Based)} & \textbf{Superpopulation (Design-Model)} \\
+\midrule
+\textbf{Population Values $(y_i, \mathbf{x}_i)$} & Fixed, deterministic constants for all $i \in \{1, \dots, N\}$. & Random realizations generated from an underlying model $\xi$. \\
+\addlinespace
+\textbf{Target Parameter} & Census parameter $\boldsymbol{\beta}_N$ solving $\sum_{i=1}^N \boldsymbol{\psi}(y_i, \mathbf{x}_i; \boldsymbol{\beta}_N) = \mathbf{0}$. & Structural parameter $\boldsymbol{\beta}_0$ solving $E_\xi[\boldsymbol{\psi}(Y_i, \mathbf{X}_i; \boldsymbol{\beta}_0)] = \mathbf{0}$. \\
+\addlinespace
+\textbf{Sources of Randomness} & Sample inclusion indicators $I_i$ (sampling design $p$) only. & Both the superpopulation model ($\xi$) and the sampling design ($p$). \\
+\addlinespace
+\textbf{Target Variance} & Pure design variance $\text{Var}_p(\hat{\boldsymbol{\beta}} - \boldsymbol{\beta}_N)$. & Total joint variance $E_\xi[\text{Var}_p(\hat{\boldsymbol{\beta}} \mid U)] + \text{Var}_\xi(\boldsymbol{\beta}_N)$. \\
+\addlinespace
+\textbf{Point Estimate \& SDR Sandwich Variance} & $\hat{\boldsymbol{\beta}}$ and $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ (valid when $n/N$ is small). & Identical $\hat{\boldsymbol{\beta}}$ and $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ (with-replacement SDR captures both variance terms). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For practitioners and readers with an introductory mathematical statistics background, three practical conclusions follow directly from this equivalence. First, \textbf{the point estimates and standard errors remain unchanged}: whether an analyst views $\hat{\boldsymbol{\beta}}$ as estimating the census parameter $\boldsymbol{\beta}_N$ or the superpopulation parameter $\boldsymbol{\beta}_0$, the exact same point estimator $\hat{\boldsymbol{\beta}}$ and SDR sandwich covariance matrix $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ are computed. Second, \textbf{robustness to model misspecification holds in both settings}: unlike classical maximum likelihood standard errors that rely on the information matrix identity, the empirical replicate-weighted middle matrix in $\widehat{\mathbf{V}}_{\text{EE}}(\hat{\boldsymbol{\beta}})$ ensures valid confidence intervals for $\boldsymbol{\beta}_N$ (and for the pseudo-true projection parameter $\boldsymbol{\beta}_0$) even when the regression model is misspecified or heteroskedastic. Third, \textbf{only the interpretation of confidence intervals shifts}: a 95\% confidence interval covers the fixed census value $\boldsymbol{\beta}_N$ across repeated samples from that fixed finite population under the design-based view, whereas the exact same interval covers the underlying scientific parameter $\boldsymbol{\beta}_0$ across repeated draws of both the superpopulation and the sample under the superpopulation view.
+
+\end{document}
